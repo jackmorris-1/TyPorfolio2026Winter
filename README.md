@@ -8,7 +8,9 @@ A replica of tybuermeyer.myportfolio.com (Adobe Portfolio) as a plain HTML/CSS/J
 - **Add a project:** copy a project block in `projects`, give it a new key (that's its URL, `#/key`), then add the key to `galleries.work.projects` or `galleries.video.projects`.
 - **Image:** set `src` to a URL or a local path like `images/photo.jpg`. Leave it `""` to show a grey placeholder box with a cross. A broken image also turns into the placeholder.
 - **Video:** set `embed` to a YouTube (`https://www.youtube.com/embed/ID`) or Vimeo (`https://player.vimeo.com/video/ID`) URL. `ratio` is `"16/9"` or `"9/16"`.
-- **Two things side by side:** wrap them in `{ type: "row", items: [ ... ] }`.
+- **Video still:** `still` is the picture shown before someone presses Play. Leave it out and the player shows straight away.
+- **Several videos in one job:** give each highlighted video a `title` and `text`, and put the rest in `{ type: "tiles", title: "...", items: [ ... ] }`. JMU SACM Work is the example.
+- **Page layout:** list `modules` in reading order; the page arranges itself. First text sits under the title, a tall video or photo after it goes beside the title, and wide videos run edge to edge. A video with its own `title` starts below the intro, with its title and text right beside it (tall) or right above it (wide). Everything is sized to fit the screen.
 - **Look:** colours, font and spacing are variables at the top of `css/styles.css`.
 
 ## Run it

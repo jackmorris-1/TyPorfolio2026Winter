@@ -23,15 +23,22 @@
 // They stop working if the Adobe account closes — re-upload to YouTube/Vimeo and
 // paste that embed URL instead (see README.md).
 const adobeVideo = (id) =>
-  "https://www-ccv.adobe.io/v1/player/ccv/" + id + "/embed?bgcolor=%23191919&lazyLoading=true&api_key=BehancePro2View";
+  "https://www-ccv.adobe.io/v1/player/ccv/" + id + "/embed?bgcolor=%23000000&lazyLoading=true&api_key=BehancePro2View";
 
 const CDN = "https://cdn.myportfolio.com/3a082a3f-87ed-416d-8d0b-ae7065d97b19/";
 
 window.SITE = {
-  // Browser tab title and the name in the header.
+  // Browser tab title and the name (in the home page bio, and in the header of other pages).
   title: "Tyler Buermeyer",
   logo: "Ty Buermeyer",
   logoLinksTo: "index",           // the logo opens the combined home
+
+  // Short bio at the top of the home page, one entry per line.
+  // [words](project-id) makes a link to that page.
+  bio: [
+    "Videographer and photographer capturing stories that inspire.",
+    "Currently making videos for [SACM](jmu-sacm-work) at James Madison University."
+  ],
 
   // The page shown at the bare address (no #). The original opens on Video.
   home: "index",               // the combined home: every project, videos first
@@ -65,6 +72,13 @@ window.SITE = {
 
   /* ------------------------------------------------------------------------
      PROJECTS — one entry per project page. The key is its address (#/key).
+     List `modules` in reading order and the page arranges itself:
+       - the first text sits under the title;
+       - a tall video or photo that comes next goes beside the title;
+       - wide videos run edge to edge;
+       - `still` is the picture shown until someone presses Play;
+       - give a video a `title` and `text` to present it as its own project;
+       - `tiles` is a row of smaller videos for the rest of a body of work.
      `cover` is the picture on the gallery card (cropped to 4:3).
      ------------------------------------------------------------------------ */
   projects: {
@@ -76,18 +90,24 @@ window.SITE = {
       year: "2026",
       gallery: "video",
       cover: CDN + "bc8bfd2a-7a74-470e-aef9-983bedb86efc_car_4x3.JPG?h=612f2923b9656b893de3bf3ea5002aa6",
-      description: "",
+      // FILLER: swap in Ty's own words about the job.
+      description: "SACM is Student Affairs, Communications and Marketing at James Madison University. I make videos for the team that show student events, organizations and life on campus.",
       modules: [
-        { type: "row", items: [
-          // Original: Adobe video NBaKEjob7Nt (vertical)
-          { type: "video", embed: adobeVideo("NBaKEjob7Nt"), ratio: "9/16", label: "Center for Multicultural Student Services — event video" },
-          { type: "text", size: 30, text:
-            "This project was for the Center of Multicultural Centers and helped me learn a lot about creating an interesting video from a simple topic. This was a standard presentation about Hispanic culture with only around 10 people attending the event. Through this project I learned how to keep the viewer engaged with the video while also learning about what culture is." }
-        ]},
-        // Original: Adobe video VnHKoL3bDYH (landscape)
-        { type: "video", embed: adobeVideo("VnHKoL3bDYH"), ratio: "16/9", label: "Student Organization Night recap" },
-        { type: "text", size: 30, narrow: true, text:
-          "This Project was a recap video for the Student Organization night that JMU has every year. This project was very difficult as it was all inside and had very poor lighting. It was also very hard to film subjects as there were constant crowds of people moving in front of the camera. This pushed me to get different higher up angles as well as different perspectives." }
+        // Highlighted videos: each has its own title and text.
+        { type: "video", title: "Hispanic culture presentation", text:
+          "This project was for the Center of Multicultural Centers and helped me learn a lot about creating an interesting video from a simple topic. This was a standard presentation about Hispanic culture with only around 10 people attending the event. Through this project I learned how to keep the viewer engaged with the video while also learning about what culture is.",
+          embed: adobeVideo("NBaKEjob7Nt"), still: "assets/video/NBaKEjob7Nt.jpg", ratio: "9/16", label: "Hispanic culture presentation" },
+        { type: "video", title: "Student Organization Night", text:
+          "This Project was a recap video for the Student Organization night that JMU has every year. This project was very difficult as it was all inside and had very poor lighting. It was also very hard to film subjects as there were constant crowds of people moving in front of the camera. This pushed me to get different higher up angles as well as different perspectives.",
+          embed: adobeVideo("VnHKoL3bDYH"), still: "assets/video/VnHKoL3bDYH.jpg", ratio: "16/9", label: "Student Organization Night recap" },
+
+        // The rest of the work, as small tiles. FILLER: add a title, a short text,
+        // the video link (embed) and its picture (still) to each.
+        { type: "tiles", title: "More SACM videos", items: [
+          { title: "Video title", text: "One short line about this video.", embed: "", still: "" },
+          { title: "Video title", text: "One short line about this video.", embed: "", still: "" },
+          { title: "Video title", text: "One short line about this video.", embed: "", still: "" }
+        ]}
       ]
     },
 
@@ -111,18 +131,12 @@ window.SITE = {
       focus: "top",   // which part of the still to keep when the home page crops it to 16:9
       description: "",
       modules: [
-        { type: "row", items: [
-          { type: "text", size: 25, text:
-            "In my time in Portugal, I felt that the time had gone by too quickly. I wanted to create a short and quick version of my experience there through a fast-paced edit. This video is one of the first of many where I have put some time and effort into the sound design of the video. I took a step outside of my comfort zone in order to create something new." },
-          // Original: Adobe video 3DxX9fngKcg
-          { type: "video", embed: adobeVideo("3DxX9fngKcg"), ratio: "16/9", label: "Portugal — short edit" }
-        ]},
-        { type: "row", items: [
-          // Original: Adobe video Dj2wnS_jsKT
-          { type: "video", embed: adobeVideo("Dj2wnS_jsKT"), ratio: "16/9", label: "Portugal — long edit" },
-          { type: "text", size: 25, text:
-            "This longer video of Portugal was made to highlight the time that I enjoyed in Portugal and to be able to share it with people who have never been. I wanted to capture the essence of Portugal through my eyes and be able to evoke meaning throughout my trip. It was also made for my family to enjoy looking back on the memories that we made throughout this trip." }
-        ]}
+        { type: "text", text:
+          "In my time in Portugal, I felt that the time had gone by too quickly. I wanted to create a short and quick version of my experience there through a fast-paced edit. This video is one of the first of many where I have put some time and effort into the sound design of the video. I took a step outside of my comfort zone in order to create something new." },
+        { type: "video", embed: adobeVideo("3DxX9fngKcg"), still: "assets/video/3DxX9fngKcg.jpg", ratio: "16/9", label: "Portugal — short edit" },
+        { type: "text", text:
+          "This longer video of Portugal was made to highlight the time that I enjoyed in Portugal and to be able to share it with people who have never been. I wanted to capture the essence of Portugal through my eyes and be able to evoke meaning throughout my trip. It was also made for my family to enjoy looking back on the memories that we made throughout this trip." },
+        { type: "video", embed: adobeVideo("Dj2wnS_jsKT"), still: "assets/video/Dj2wnS_jsKT.jpg", ratio: "16/9", label: "Portugal — long edit" }
       ]
     },
 
@@ -133,10 +147,9 @@ window.SITE = {
       cover: CDN + "a9503430-e6f5-4c24-9963-3abc43b75734_car_4x3.jpg?h=ef9ca3f0875fe85b03646cb3f46ae1b5",
       description: "",
       modules: [
-        // Original: Adobe video SNZ8FJ47Ujp
-        { type: "video", embed: adobeVideo("SNZ8FJ47Ujp"), ratio: "16/9", label: "Ireland / Denmark travel film" },
-        { type: "text", size: 30, narrow: true, align: "left", text:
-          "Traveling with my camera always makes me feel at home even in foreign countries. Filming video on these trips has helped me to analyze the life like aspects of these countries and has allowed me to connect with them. Being on the go with my family has helped to push me to quickly compose my shots while still gathering lots of footage." }
+        { type: "text", text:
+          "Traveling with my camera always makes me feel at home even in foreign countries. Filming video on these trips has helped me to analyze the life like aspects of these countries and has allowed me to connect with them. Being on the go with my family has helped to push me to quickly compose my shots while still gathering lots of footage." },
+        { type: "video", embed: adobeVideo("SNZ8FJ47Ujp"), still: "assets/video/SNZ8FJ47Ujp.jpg", ratio: "16/9", label: "Ireland / Denmark travel film" }
       ]
     },
 
@@ -233,11 +246,9 @@ window.SITE = {
     "about-me": {
       title: "About",
       modules: [
-        { type: "row", split: "44/56", items: [
-          { type: "image", src: CDN + "42fc4107-ec03-4d04-a52d-6222b02023dc_rw_1920.JPG?h=d2e4b9ac4493802bd3eaede073f0033d", w: 1920, h: 2396, alt: "Portrait of Ty Buermeyer under a stone archway" },
-          { type: "text", size: 25, lineHeight: 38, font: "serif", text:
-            "I’m Ty, a videographer and photographer passionate about capturing stories that inspire. Ever since I picked up my first camera, I’ve been fascinated by the power of visuals to tell stories and create meaning in life. I started creating with photos as it was hard to understand editing software. I quickly fell in love with video and began to learn how to edit and create new meaningful content. Whether through photos or video, I strive to create engaging stories that evoke emotion and connection. Through storytelling, I hope to turn moments into lasting memories and give life to ideas through a creative lens." }
-        ]}
+        { type: "text", text:
+          "I’m Ty, a videographer and photographer passionate about capturing stories that inspire. Ever since I picked up my first camera, I’ve been fascinated by the power of visuals to tell stories and create meaning in life. I started creating with photos as it was hard to understand editing software. I quickly fell in love with video and began to learn how to edit and create new meaningful content. Whether through photos or video, I strive to create engaging stories that evoke emotion and connection. Through storytelling, I hope to turn moments into lasting memories and give life to ideas through a creative lens." },
+        { type: "image", src: CDN + "42fc4107-ec03-4d04-a52d-6222b02023dc_rw_1920.JPG?h=d2e4b9ac4493802bd3eaede073f0033d", w: 1920, h: 2396, alt: "Portrait of Ty Buermeyer under a stone archway" }
       ]
     },
 

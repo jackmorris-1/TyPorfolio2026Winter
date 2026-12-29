@@ -61,10 +61,14 @@
     const fn = $(".footer-name"); if (fn) fn.textContent = S.logo;
   }
 
+  // Highlighted videos plus any tiles that have a video in them.
+  const filmsIn = (p) => (p.modules || []).flatMap(m => m.type === "row" ? m.items : [m])
+    .reduce((n, m) => n + (m.type === "video" ? 1 : m.type === "tiles" ? m.items.filter(t => t.embed).length : 0), 0);
+
   /* ---------- Project metadata (shown in the brutalist index) ---------- */
   function meta(p) {
     const photos = (p.modules || []).filter(m => m.type === "grid").reduce((n, m) => n + m.images.length, 0);
-    const films = JSON.stringify(p.modules || []).split('"type":"video"').length - 1;
+    const films = filmsIn(p);
     const kind = p.gallery === "video" ? "Video" : "Photo";
     const count = photos ? photos + " photos" : films ? films + (films > 1 ? " videos" : " video") : "";
     return { kind, count, year: p.year || "" };
@@ -96,49 +100,75 @@
   /* ---------- Modules ---------- */
   let lightboxSet = [];   // images on the current page, for the lightbox
 
+  const paragraphs = (t) => String(t || "").split(/\n\s*\n/).map(x => `<p>${esc(x.trim())}</p>`).join("");
+  const ratioOf = (m) => {
+    if (m.w && m.h) return m.w / m.h;
+    const [w, h] = String(m.ratio || (m.type === "image" ? "4/5" : "16/9")).split("/").map(Number);
+    return w / h;
+  };
+  const captionHTML = (m) => `<h2 class="project-title">${esc(m.title)}</h2><div class="project-text">${paragraphs(m.text)}</div>`;
+  const isMedia = (m) => !!m && (m.type === "video" || m.type === "image");
+  const isTall = (m) => isMedia(m) && ratioOf(m) < 1;
+
+  // The real player sits underneath a full-size still. The still lets clicks through,
+  // so one click starts the film with sound; the still then steps out of the way.
+  // On touch screens the still only fills in until the player's own cover has loaded.
+  const canHover = window.matchMedia("(hover: hover) and (pointer: fine)");
+  function videoHTML(m) {
+    if (!m.embed) return placeholder(m.label || "Video");
+    const still = m.still
+      ? `<div class="still${canHover.matches ? "" : " until-loaded"}" aria-hidden="true"><img class="fill" src="${esc(m.still)}" alt="" fetchpriority="high">${canHover.matches ? `<span class="play-button"><svg viewBox="0 0 24 24"><path d="M8 5.6v12.8a.9.9 0 0 0 1.37.77l10.4-6.4a.9.9 0 0 0 0-1.54L9.37 4.83A.9.9 0 0 0 8 5.6Z"/></svg></span>` : ""}</div>` : "";
+    return `<iframe src="${esc(m.embed)}" title="${esc(m.label || "Video")}" allow="autoplay; fullscreen; picture-in-picture"></iframe>${still}`;
+  }
+  document.addEventListener("load", (e) => {
+    const still = e.target.nextElementSibling;
+    if (e.target.tagName === "IFRAME" && still?.classList.contains("until-loaded")) setTimeout(() => still.remove(), 800);
+  }, true);
+  // The page loses focus to a player the moment it is clicked or tabbed into.
+  window.addEventListener("blur", () => setTimeout(() => {
+    const f = document.activeElement;
+    if (f && f.tagName === "IFRAME" && f.nextElementSibling?.classList.contains("still")) f.nextElementSibling.remove();
+    // Hand focus back once the pointer leaves, so the next video can be noticed too.
+    if (f && f.tagName === "IFRAME") f.parentElement.addEventListener("mouseleave", () => f.blur(), { once: true });
+  }));
+
+  function photoButton(img) {
+    const i = lightboxSet.push(img) - 1;
+    return `<button type="button" class="photo" data-lightbox="${i}" aria-label="Open photo ${i + 1}">${picture(img.src, { alt: img.alt || "" })}</button>`;
+  }
+  // Photos read as a rhythm: one on its own, then two pairs, then one again.
+  // A wide photo on its own runs edge to edge; every row is short enough to fit the screen.
+  function photoRows(images) {
+    const beat = [1, 2, 2], rows = [];
+    for (let i = 0, b = 0; i < images.length; b++) { const n = beat[b % 3]; rows.push(images.slice(i, i + n)); i += n; }
+    return `<div class="photos">` + rows.map(row => {
+      const sum = row.reduce((n, p) => n + ratioOf(p), 0);
+      if (row.length === 1 && sum >= 1.6) return `<div class="bleed" style="--r:${sum.toFixed(4)}">${photoButton(row[0])}</div>`;
+      return `<div class="photo-row" style="--sum:${sum.toFixed(4)};--gaps:${row.length - 1}">`
+        + row.map(p => `<div class="photo-cell${ratioOf(p) >= 1.3 ? " wide" : ""}" style="--r:${ratioOf(p).toFixed(4)}">${photoButton(p)}</div>`).join("") + `</div>`;
+    }).join("") + `</div>`;
+  }
+
   function moduleHTML(m) {
     switch (m.type) {
-      case "text": {
-        const paras = String(m.text || "").split(/\n\s*\n/).map(t => `<p>${esc(t.trim())}</p>`).join("");
-        const size = m.size || 20;
-        const lh = m.lineHeight || Math.round(size * 1.34);
-        // Brutalist version: sizes in content.js are ignored; large copy becomes a lead paragraph.
-        void lh;
-        const cls = ["module", "module-text", size >= 25 ? "lead" : "", m.narrow ? "narrow" : ""].join(" ");
-        return `<div class="${cls}">${paras}</div>`;
-      }
+      case "text":
+        return `<div class="passage">${paragraphs(m.text)}</div>`;
       case "video": {
-        const [w, h] = String(m.ratio || "16/9").split("/").map(Number);
-        const inner = m.embed
-          ? `<iframe src="${esc(m.embed)}" title="${esc(m.label || "Video")}" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`
-          : placeholder(m.label || "Video");
-        return `<div class="module module-video"><div class="video-frame" style="aspect-ratio:${w} / ${h}">${inner}</div></div>`;
+        const frame = `<div class="${isTall(m) ? "tall" : "bleed"}" style="--r:${ratioOf(m).toFixed(4)}">${videoHTML(m)}</div>`;
+        if (!m.title) return frame;
+        return `<section class="project grid-12 ${isTall(m) ? "is-tall" : ""}"><div class="project-caption">${captionHTML(m)}</div><div class="project-media">${frame}</div></section>`;
       }
-      case "image": {
-        const i = lightboxSet.push(m) - 1;
-        const ratio = m.w && m.h ? `aspect-ratio:${m.w} / ${m.h}` : "aspect-ratio:4 / 5";
-        return `<div class="module module-image"><button type="button" data-lightbox="${i}" aria-label="Open image">
-          <div class="frame" style="${ratio}">${picture(m.src, { alt: m.alt, label: m.alt })}</div></button></div>`;
-      }
-      case "grid": {
-        const base = 260; // row height the grid aims for before stretching to fill
-        const items = m.images.map(img => {
-          const i = lightboxSet.push(img) - 1;
-          const r = (img.w || 3) / (img.h || 2);
-          return `<button type="button" class="grid-item" data-lightbox="${i}" aria-label="Open photo ${i + 1}"
-                    style="width:${(r * base).toFixed(2)}px;flex-grow:${(r * base).toFixed(2)}">
-                    <span class="filler" style="padding-bottom:${(100 / r).toFixed(4)}%"></span>
-                    ${picture(img.src, { alt: img.alt || "" })}
-                  </button>`;
-        }).join("");
-        return `<div class="module module-grid"><div class="grid">${items}</div></div>`;
-      }
-      case "row": {
-        const [a, b] = String(m.split || "50/50").split("/").map(Number);
-        const kids = m.items.map((it, k) =>
-          `<div style="flex-grow:${k === 0 ? a : b}">${moduleHTML(it)}</div>`).join("");
-        return `<div class="module module-row">${kids}</div>`;
-      }
+      case "tiles":
+        return `<section class="tiles">
+          <h2 class="project-title">${esc(m.title || "More videos")}</h2>
+          <ul>${m.items.map(t => `<li>
+            <div class="tile-media">${videoHTML({ ...t, label: t.title })}</div>
+            <h3>${esc(t.title)}</h3>${t.text ? `<p class="dim">${esc(t.text)}</p>` : ""}</li>`).join("")}</ul>
+        </section>`;
+      case "image":
+        return `<div class="${isTall(m) ? "tall" : "bleed"}" style="--r:${ratioOf(m).toFixed(4)}">${photoButton(m)}</div>`;
+      case "grid":
+        return photoRows(m.images);
       case "form":
         return formHTML();
       default:
@@ -149,17 +179,34 @@
   /* ---------- Project / page ---------- */
   function projectView(id, p, isProject) {
     lightboxSet = [];
-    const modules = (p.modules || []).map(moduleHTML).join("");
-    const hasGrid = (p.modules || []).some(m => m.type === "grid");
+    const list = (p.modules || []).flatMap(m => m.type === "row" ? m.items : [m]);
+    const hasGrid = list.some(m => m.type === "grid");
     const m = isProject ? meta(p) : null;
     const rows = m ? [["Type", m.kind], ["Year", m.year], ["Contents", m.count]].filter(r => r[1]) : [];
+
+    // Opening screen: title, details and first text; a tall video or photo sits beside them.
+    // Text that leads into a wide video next goes at the foot of that same screen.
+    let intro = paragraphs(p.description).replace("<p></p>", "");
+    while (list[0]?.type === "text") intro += paragraphs(list.shift().text);
+    // A video with its own title is its own project, so it starts below this screen's text.
+    const titled = !!list[0]?.title;
+    const side = isTall(list[0]) && !titled ? list.shift() : null;
+    const leadIn = side && list[0]?.type === "text" && isMedia(list[1]) && !isTall(list[1]) ? list.shift() : null;
+
     const header = `
-      <header class="page-header grid-12">
-        <h1>${esc(p.title).replace(/\//g, "/<wbr>")}</h1>
-        ${rows.map(([k, v]) => `<div class="meta"><span class="label dim">${k}</span><span class="label">${esc(v)}</span></div>`).join("")}
-        ${hasGrid ? `<div class="meta"><span class="label dim">View</span><button type="button" class="seq-btn label" data-sequence aria-label="View photos as a sequence">Sequence</button></div>` : ""}
-        ${p.description ? `<p class="description">${esc(p.description)}</p>` : ""}
+      <header class="opener grid-12 ${side ? "has-side" : titled ? "stacked" : ""}">
+        <div class="opener-title">
+          <h1>${esc(p.title).replace(/\//g, "/<wbr>")}</h1>
+          ${rows.length ? `<div class="metas">
+            ${rows.map(([k, v]) => `<div class="meta"><span class="label dim">${k}</span><span class="label">${esc(v)}</span></div>`).join("")}
+            ${hasGrid ? `<div class="meta"><span class="label dim">View</span><button type="button" class="seq-btn label" data-sequence aria-label="View photos as a sequence">Sequence</button></div>` : ""}
+          </div>` : ""}
+        </div>
+        ${intro ? `<div class="intro">${intro}</div>` : ""}
+        ${side ? `<div class="opener-media">${moduleHTML(side)}</div>` : ""}
+        ${leadIn ? `<div class="lead-in">${paragraphs(leadIn.text)}</div>` : ""}
       </header>`;
+    const modules = list.map(moduleHTML).join("");
     const stage = hasGrid ? `
       <div class="sequence" aria-label="Photo sequence">
         <div class="sq-stage"></div>
@@ -167,7 +214,7 @@
         <button type="button" class="sq-zone next" aria-label="Next photo"></button>
         <div class="sq-counter"></div>
       </div>` : "";
-    return `<div class="page-body">` + header + stage + `<div class="modules">${modules}</div></div>` + (isProject ? otherProjects(id, p) : "");
+    return `<div class="page-body">` + header + stage + (modules ? `<div class="modules">${modules}</div>` : "") + `</div>` + (isProject ? otherProjects(id, p) : "");
   }
 
   function otherProjects(id, p) {
@@ -545,7 +592,7 @@
     const all = (p.modules || []).flatMap(m => m.type === "row" ? m.items : [m]);
     return unit === "photo"
       ? all.reduce((n, m) => n + (m.type === "grid" ? m.images.length : m.type === "image" ? 1 : 0), 0)
-      : all.filter(m => m.type === "video").length;
+      : filmsIn(p);
   }
   function homeView(filter) {
     const sections = HOME_SECTIONS.filter(s => !filter || s.id === filter).map(s => {
@@ -564,7 +611,8 @@
         <ul class="home-grid">${cards}</ul>
       </section>`;
     }).join("");
-    return `<div class="home"><h1 class="visually-hidden">${esc(S.logo)}: video and photo projects</h1>${sections}</div>`;
+    const bio = (S.bio || []).map(line => `<span>${esc(line).replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, t, to) => `<a href="${href(to)}">${t}</a>`)}</span>`).join(" ");
+    return `<div class="home"><header class="bio"><h1>${esc(S.logo)}</h1><p>${bio}</p></header>${sections}</div>`;
   }
 
   /* ---------- Render ---------- */
@@ -585,6 +633,8 @@
       title = S.title + " - " + r.data.title;
     }
     document.title = title;
+    // The home page carries the name in its bio, so the header leaves it out.
+    document.body.classList.toggle("is-home", r.kind === "home");
     renderChrome(activeNav);
     app.innerHTML = html;
     fixWidows(app);
