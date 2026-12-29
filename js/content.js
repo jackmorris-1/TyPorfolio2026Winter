@@ -39,8 +39,8 @@ window.SITE = {
   // Header links. "video" and "work" are filters on the home page
   // (click again to show everything).
   nav: [
-    { label: "Videographer", to: "video" },
-    { label: "Photographer", to: "work" },
+    { label: "Video", to: "video" },
+    { label: "Photo", to: "work" },
     { label: "About",        to: "about-me" },
     { label: "Contact",      to: "contact" }
   ],
@@ -59,7 +59,7 @@ window.SITE = {
     video: {
       title: "Videography",
       pageTitle: "Video",
-      projects: ["jmu-sacm-work", "videography", "irelanddemark"]
+      projects: ["jmu-sacm-work", "palindrome", "videography", "irelanddemark"]
     }
   },
 
@@ -91,11 +91,24 @@ window.SITE = {
       ]
     },
 
+    // Space held for the film: add the still to `cover` and the video link to `embed`.
+    "palindrome": {
+      title: "Palindrome",
+      year: "2026",
+      gallery: "video",
+      cover: "",
+      description: "A short film shot in New York City in summer 2026.",
+      modules: [
+        { type: "video", embed: "", ratio: "16/9", label: "Palindrome" }
+      ]
+    },
+
     "videography": {
       title: "Portugal",
       year: "2025",
       gallery: "video",
       cover: CDN + "5f2112a5-2595-4afd-a1c7-bea7b7c671a2_car_4x3.jpg?h=d9606a76e20fb03a6e980c8b2a73de3c",
+      focus: "top",   // which part of the still to keep when the home page crops it to 16:9
       description: "",
       modules: [
         { type: "row", items: [
@@ -114,7 +127,7 @@ window.SITE = {
     },
 
     "irelanddemark": {
-      title: "Ireland/Demark",
+      title: "Ireland/Denmark",
       year: "2025",
       gallery: "video",
       cover: CDN + "a9503430-e6f5-4c24-9963-3abc43b75734_car_4x3.jpg?h=ef9ca3f0875fe85b03646cb3f46ae1b5",
@@ -130,7 +143,7 @@ window.SITE = {
     /* ---------- PHOTO ---------- */
 
     "copy-of-irelanddemark": {
-      title: "Ireland/Demark",
+      title: "Ireland/Denmark",
       year: "2025",
       gallery: "work",
       cover: CDN + "e97909ce-7c79-470f-82ce-0f53f8f9484a_car_4x3.jpg?h=b591b1fa00cb1a2e6cad48f4aeb220f1",
@@ -150,10 +163,11 @@ window.SITE = {
     },
 
     "portugtal": {
-      title: "Portugtal",
+      title: "Portugal",
       year: "2025",
       gallery: "work",
       cover: CDN + "9043ec49-e65a-4607-8f07-328bc874e2dd_car_4x3.jpg?h=ccbb4a7eaae0da19c4f8206fee8c7218",
+      focus: "top",   // which part of the still to keep when the home page crops it to 16:9
       description: "Traveling around Portugal, I was fascinated by its color and complexion. Each new city and location I traveled to seemed to have a new feel. Some of the cities had a more monochrome feel, while others were cheerful and full of joy. I hoped to capture this essence in Portugal and express what I saw through a creative lense.",
       modules: [
         { type: "grid", images: [

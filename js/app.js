@@ -65,8 +65,8 @@
   function meta(p) {
     const photos = (p.modules || []).filter(m => m.type === "grid").reduce((n, m) => n + m.images.length, 0);
     const films = JSON.stringify(p.modules || []).split('"type":"video"').length - 1;
-    const kind = p.gallery === "video" ? "Film" : "Photo";
-    const count = photos ? photos + " photos" : films ? films + (films > 1 ? " films" : " film") : "";
+    const kind = p.gallery === "video" ? "Video" : "Photo";
+    const count = photos ? photos + " photos" : films ? films + (films > 1 ? " videos" : " video") : "";
     return { kind, count, year: p.year || "" };
   }
 
@@ -528,123 +528,44 @@
     });
   }
 
-  /* ---------- Home: every project, one hero shot each ----------
-     Titles on the left, hero shots stacked on the right. Scrolling (or hovering a
-     title, or the arrow keys) moves through the projects: the active shot sits sharp
-     in the centre, its neighbours wait above and below, smaller and blurred. Every title
-     is listed at once, grouped by type, and the list stays still. */
-  const HOME = { step: 0.55 };   // scroll distance per project, as a share of the screen height
-  let home = null;
+  /* ---------- Home: a plain grid of stills ----------
+     One section per type (Video, Photo). Each project is one still with its
+     title, what's inside and the year written underneath. */
+  const HOME_SECTIONS = [
+    { id: "video", label: "Video", unit: "video" },
+    { id: "work",  label: "Photo", unit: "photo" }
+  ];
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-  function homeProjects(filter) {
-    const order = filter ? [filter] : ["video", "work"];   // videos first, then photo
-    return order.flatMap(g => (S.galleries[g]?.projects || []).map(id => ({ id, g, p: S.projects[id] }))).filter(x => x.p);
-  }
-  function heroOf(p) {
+  function stillOf(p) {
     const grid = (p.modules || []).find(m => m.type === "grid");
     return (grid && grid.images[0] && grid.images[0].src) || p.cover || "";
   }
+  function countOf(p, unit) {
+    const all = (p.modules || []).flatMap(m => m.type === "row" ? m.items : [m]);
+    return unit === "photo"
+      ? all.reduce((n, m) => n + (m.type === "grid" ? m.images.length : m.type === "image" ? 1 : 0), 0)
+      : all.filter(m => m.type === "video").length;
+  }
   function homeView(filter) {
-    const items = homeProjects(filter);
-    // Every title is visible at once, grouped by type (videos first). The list never moves.
-    let titles = "", group = null;
-    items.forEach((x, i) => {
-      if (!filter && x.g !== group) {
-        group = x.g;
-        titles += `<li class="home-group label">${x.g === "video" ? "Video" : "Photo"}</li>`;
-      }
-      titles += `<li><a class="home-title" href="${href(x.id)}" data-i="${i}">${esc(x.p.title)}</a></li>`;
-    });
-    const shots = items.map((x, i) =>
-      `<a class="home-shot" href="${href(x.id)}" data-i="${i}" tabindex="-1" aria-hidden="true">${picture(heroOf(x.p), { alt: "", label: x.p.title })}</a>`).join("");
-    const stops = items.map(() => `<div class="home-stop"></div>`).join("");
-    return `
-      <section class="home" style="--n:${items.length}" aria-label="Projects">
-        <div class="home-stage">
-          <div class="home-index">
-            <ol class="home-list">${titles}</ol>
-            <p class="home-meta label" aria-live="polite"></p>
-          </div>
-          <div class="home-media">${shots}</div>
-        </div>
-        <div class="home-stops">${stops}</div>
+    const sections = HOME_SECTIONS.filter(s => !filter || s.id === filter).map(s => {
+      const items = (S.galleries[s.id]?.projects || []).map(id => ({ id, p: S.projects[id] })).filter(x => x.p);
+      if (!items.length) return "";
+      const cards = items.map(({ id, p }) => {
+        const n = countOf(p, s.unit);
+        return `<li><a class="card" href="${href(id)}">
+          <div class="card-still"${p.focus ? ` style="--focus:${esc(p.focus)}"` : ""}>${picture(stillOf(p), { alt: "", label: p.title })}</div>
+          <h3 class="card-title">${esc(p.title)}</h3>
+          <p class="card-meta">${[n ? plural(n, s.unit) : s.label, esc(p.year || "")].filter(Boolean).join(", ")}</p>
+        </a></li>`;
+      }).join("");
+      return `<section class="home-section" aria-labelledby="home-${s.id}">
+        <header class="home-head"><h2 id="home-${s.id}">${s.label}</h2><p>${plural(items.length, "project")}</p></header>
+        <ul class="home-grid">${cards}</ul>
       </section>`;
+    }).join("");
+    return `<div class="home"><h1 class="visually-hidden">${esc(S.logo)}: video and photo projects</h1>${sections}</div>`;
   }
-
-  function wireHome(root, filter) {
-    home = null;
-    const sec = $(".home", root);
-    document.body.classList.toggle("is-home", !!sec);
-    if (!sec) return;
-    const items = homeProjects(filter);
-    home = {
-      sec, items, i: -1, hovering: false,
-      list: $(".home-list", sec), titles: [...sec.querySelectorAll(".home-title")],
-      shots: [...sec.querySelectorAll(".home-shot")], meta: $(".home-meta", sec)
-    };
-    const header = $(".site-header");
-    document.documentElement.style.setProperty("--hh", header.offsetHeight + "px");
-    // Hero shots load straight away (not lazily): the home is about seeing the work immediately.
-    home.shots.forEach((a, k) => { const img = a.querySelector("img"); if (img) { img.loading = "eager"; if (k < 3) img.fetchPriority = "high"; } });
-
-    home.titles.forEach(a => {
-      a.addEventListener("mouseenter", () => homeSet(+a.dataset.i));
-      a.addEventListener("focus", () => homeSet(+a.dataset.i, true));
-    });
-    // The list only re-centres once the pointer leaves it, so titles never slide out from under the cursor.
-    home.list.addEventListener("mouseenter", () => { home.hovering = true; });
-    home.list.addEventListener("mouseleave", () => {
-      // Keep the project you hovered: move the scroll position to it (instantly), then follow scroll again.
-      const top = home.sec.getBoundingClientRect().top + scrollY;
-      scrollTo({ top: top + home.i * homeStep(), behavior: "instant" });
-      home.hovering = false;
-      homeSet(home.i, true);
-    });
-    home.shots.forEach(a => a.addEventListener("click", (e) => {
-      const i = +a.dataset.i;
-      if (i !== home.i) { e.preventDefault(); homeScrollTo(i); }   // a neighbour: bring it to the centre first
-    }));
-    homeSet(0, true);
-  }
-  const homeStep = () => innerHeight * HOME.step;
-  function homeScrollTo(i) {
-    if (!home) return;
-    const top = home.sec.getBoundingClientRect().top + scrollY;
-    scrollTo({ top: top + i * homeStep(), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }
-  function homeFromScroll(force) {
-    if (!home) return;
-    const into = -home.sec.getBoundingClientRect().top;
-    const i = Math.max(0, Math.min(home.items.length - 1, Math.round(into / homeStep())));
-    if (force) home.hovering = false;
-    homeSet(i, true);
-  }
-  function homeSet(i, recenter) {
-    if (!home) return;
-    const changed = i !== home.i;
-    home.i = i;
-    home.shots.forEach((el, k) => {
-      const d = Math.max(-3, Math.min(3, k - i));
-      el.dataset.d = d;                      // -3 … 3: the CSS places, scales and blurs by distance
-      el.classList.toggle("active", d === 0);
-      el.tabIndex = d === 0 ? 0 : -1;
-    });
-    home.titles.forEach((a, k) => a.classList.toggle("active", k === i));
-    if (changed) {
-      const x = home.items[i];
-      home.meta.textContent = `${x.g === "video" ? "Video" : "Photo"}${x.p.year ? " · " + x.p.year : ""}`;
-    }
-  }
-  addEventListener("scroll", () => { if (home && !home.hovering) homeFromScroll(); }, { passive: true });
-  addEventListener("resize", () => { if (home) homeSet(home.i, true); });
-  document.addEventListener("keydown", (e) => {
-    if (!home || e.target.closest("input, textarea") || document.body.classList.contains("menu-open") || lb.classList.contains("open")) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      homeScrollTo(Math.max(0, Math.min(home.items.length - 1, home.i + (e.key === "ArrowDown" ? 1 : -1))));
-    }
-    if (e.key === "Enter" && document.activeElement === document.body) location.hash = href(home.items[home.i].id);
-  });
 
   /* ---------- Render ---------- */
   function render() {
@@ -673,7 +594,6 @@
     wireForm(app);
     wireSequence(app);
     window.scrollTo(0, 0);
-    wireHome(app, r.kind === "home" ? r.filter : null);
   }
 
   // Pages swap instantly: nothing on the site fades.

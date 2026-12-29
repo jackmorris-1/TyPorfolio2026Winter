@@ -24,4 +24,4 @@ Deploy by dragging the folder onto Netlify, or using GitHub Pages or Vercel.
 4. **Font:** the original uses an Adobe Fonts Franklin Gothic. This replica uses Libre Franklin from Google Fonts. If you have an Adobe Fonts kit, add its family name first in `--font`.
 
 ## Typos copied from the live site
-"Portugtal", "Ireland/Demark", "lense", and "Center of Multicultural Centers" are kept as they are on the live site. Fix them in `content.js`.
+"lense" and "Center of Multicultural Centers" are kept as they are on the live site. Fix them in `content.js`.
