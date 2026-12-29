@@ -77,6 +77,7 @@ window.SITE = {
        - a tall video or photo that comes next goes beside the title;
        - wide videos run edge to edge;
        - `still` is the picture shown until someone presses Play;
+       - give a video a `post` if it was published, to show it as it looks in the feed;
        - give a video a `title` and `text` to present it as its own project;
        - `tiles` is a row of smaller videos for the rest of a body of work.
      `cover` is the picture on the gallery card (cropped to 4:3).
@@ -86,27 +87,44 @@ window.SITE = {
     /* ---------- VIDEO ---------- */
 
     "jmu-sacm-work": {
-      title: "JMU SACM Work",
+      title: "JMU SACM",
       year: "2026",
+      dates: "2026–Current",             // shown on the project page instead of the year
+      // The list at the top of the page.
+      tags: { title: "Social & Marketing Work", items: [
+        "Student Organization Night",
+        "Hispanic culture presentation",
+        "LGBTQ+ Heritage Month",
+        "Native American and Indigenous Peoples Heritage Month",
+        "Homecoming Parade"
+      ] },
       gallery: "video",
       cover: CDN + "bc8bfd2a-7a74-470e-aef9-983bedb86efc_car_4x3.JPG?h=612f2923b9656b893de3bf3ea5002aa6",
       // FILLER: swap in Ty's own words about the job.
       description: "SACM is Student Affairs, Communications and Marketing at James Madison University. I make videos for the team that show student events, organizations and life on campus.",
       modules: [
-        // Highlighted videos: each has its own title and text.
-        { type: "video", title: "Hispanic culture presentation", text:
-          "This project was for the Center of Multicultural Centers and helped me learn a lot about creating an interesting video from a simple topic. This was a standard presentation about Hispanic culture with only around 10 people attending the event. Through this project I learned how to keep the viewer engaged with the video while also learning about what culture is.",
-          embed: adobeVideo("NBaKEjob7Nt"), still: "assets/video/NBaKEjob7Nt.jpg", ratio: "9/16", label: "Hispanic culture presentation" },
+        // Highlighted videos, in the order they appear. Each has its own title and text.
         { type: "video", title: "Student Organization Night", text:
           "This Project was a recap video for the Student Organization night that JMU has every year. This project was very difficult as it was all inside and had very poor lighting. It was also very hard to film subjects as there were constant crowds of people moving in front of the camera. This pushed me to get different higher up angles as well as different perspectives.",
           embed: adobeVideo("VnHKoL3bDYH"), still: "assets/video/VnHKoL3bDYH.jpg", ratio: "16/9", label: "Student Organization Night recap" },
+        { type: "video", title: "Hispanic culture presentation", text:
+          "This project was for the Center of Multicultural Centers and helped me learn a lot about creating an interesting video from a simple topic. This was a standard presentation about Hispanic culture with only around 10 people attending the event. Through this project I learned how to keep the viewer engaged with the video while also learning about what culture is.",
+          embed: adobeVideo("NBaKEjob7Nt"), still: "assets/video/NBaKEjob7Nt.jpg", ratio: "9/16", label: "Hispanic culture presentation",
+          // Posted to Instagram, so it is shown the way it looks in the feed.
+          post: {
+            avatar: "assets/social/jmu-deepimpact-jmucmss.png",
+            accounts: ["jmu_deepimpact", "jmucmss"],
+            caption: "Semester Recap: Hispanic Heritage Month",
+            date: "December 8",
+            url: ""                       // paste the link to the post here
+          } },
 
-        // The rest of the work, as small tiles. FILLER: add a title, a short text,
+        // The rest of the work, as small tiles. FILLER: add a short text,
         // the video link (embed) and its picture (still) to each.
         { type: "tiles", title: "More SACM videos", items: [
-          { title: "Video title", text: "One short line about this video.", embed: "", still: "" },
-          { title: "Video title", text: "One short line about this video.", embed: "", still: "" },
-          { title: "Video title", text: "One short line about this video.", embed: "", still: "" }
+          { title: "LGBTQ+ Heritage Month", text: "One short line about this video.", embed: "", still: "" },
+          { title: "Native American and Indigenous Peoples Heritage Month", text: "One short line about this video.", embed: "", still: "" },
+          { title: "Homecoming Parade", text: "One short line about this video.", embed: "", still: "" }
         ]}
       ]
     },

@@ -106,6 +106,26 @@
     const [w, h] = String(m.ratio || (m.type === "image" ? "4/5" : "16/9")).split("/").map(Number);
     return w / h;
   };
+  // A published video, shown the way it looks in the Instagram feed.
+  const icon = (d) => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+  const FEED_ICONS = `<div class="feed-icons" aria-hidden="true">${[
+    "M12 20.5S3 15.3 3 9.1A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 9 2.7c0 6.2-9 11.4-9 11.4Z",
+    "M20.7 20.7 19.3 16A8.8 8.8 0 1 0 16 19.3Z",
+    "M17 3l3.5 3.5L17 10M20 6.500H7.500a3 3 0 0 0-3 3V12M7 21l-3.500-3.500L7 14M4 17.500h12.500a3 3 0 0 0 3-3V12",
+    "M21 3.500H3l7 6.800M21 3.500 13 20.500 10 10.300M21 3.500 10 10.300",
+    "M19 21l-7-6.500L5 21V3h14Z"].map(icon).join("")}</div>`;
+  function feedHTML(m) {
+    const p = m.post, r = ratioOf(m);
+    const names = p.accounts.map(a => `<b>${esc(a)}</b>`).join(" and ");
+    // The feed never shows a video taller than 3:4, so taller ones are cropped the same way.
+    return `<div class="feed" style="--r:${r.toFixed(4)};--box:${Math.max(r, .75).toFixed(4)}">
+      <div class="feed-head">${p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : ""}<span>${names}</span></div>
+      <div class="feed-media">${videoHTML(m)}</div>
+      ${FEED_ICONS}
+      <p class="feed-caption"><b>${esc(p.accounts[0])}</b> ${esc(p.caption)}</p>
+      <p class="feed-date">${esc(p.date)}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">View on Instagram</a>` : ""}</p>
+    </div>`;
+  }
   const captionHTML = (m) => `<h2 class="project-title">${esc(m.title)}</h2><div class="project-text">${paragraphs(m.text)}</div>`;
   const isMedia = (m) => !!m && (m.type === "video" || m.type === "image");
   const isTall = (m) => isMedia(m) && ratioOf(m) < 1;
@@ -122,7 +142,7 @@
   }
   document.addEventListener("load", (e) => {
     const still = e.target.nextElementSibling;
-    if (e.target.tagName === "IFRAME" && still?.classList.contains("until-loaded")) setTimeout(() => still.remove(), 800);
+    if (e.target.tagName === "IFRAME" && still?.classList.contains("until-loaded")) setTimeout(() => still.remove(), 4000);
   }, true);
   // The page loses focus to a player the moment it is clicked or tabbed into.
   window.addEventListener("blur", () => setTimeout(() => {
@@ -154,9 +174,9 @@
       case "text":
         return `<div class="passage">${paragraphs(m.text)}</div>`;
       case "video": {
-        const frame = `<div class="${isTall(m) ? "tall" : "bleed"}" style="--r:${ratioOf(m).toFixed(4)}">${videoHTML(m)}</div>`;
+        const frame = m.post ? feedHTML(m) : `<div class="${isTall(m) ? "tall" : "bleed"}" style="--r:${ratioOf(m).toFixed(4)}">${videoHTML(m)}</div>`;
         if (!m.title) return frame;
-        return `<section class="project grid-12 ${isTall(m) ? "is-tall" : ""}"><div class="project-caption">${captionHTML(m)}</div><div class="project-media">${frame}</div></section>`;
+        return `<section class="project grid-12 ${isTall(m) || m.post ? "is-tall" : ""}"><div class="project-media">${frame}</div><div class="project-caption">${captionHTML(m)}</div></section>`;
       }
       case "tiles":
         return `<section class="tiles">
@@ -182,19 +202,17 @@
     const list = (p.modules || []).flatMap(m => m.type === "row" ? m.items : [m]);
     const hasGrid = list.some(m => m.type === "grid");
     const m = isProject ? meta(p) : null;
-    const rows = m ? [["Type", m.kind], ["Year", m.year], ["Contents", m.count]].filter(r => r[1]) : [];
+    const rows = m ? [["Type", m.kind], ["Year", p.dates || m.year], ["Contents", m.count]].filter(r => r[1]) : [];
 
     // Opening screen: title, details and first text; a tall video or photo sits beside them.
     // Text that leads into a wide video next goes at the foot of that same screen.
     let intro = paragraphs(p.description).replace("<p></p>", "");
     while (list[0]?.type === "text") intro += paragraphs(list.shift().text);
-    // A video with its own title is its own project, so it starts below this screen's text.
-    const titled = !!list[0]?.title;
-    const side = isTall(list[0]) && !titled ? list.shift() : null;
+    const side = isTall(list[0]) && !list[0].title ? list.shift() : null;
     const leadIn = side && list[0]?.type === "text" && isMedia(list[1]) && !isTall(list[1]) ? list.shift() : null;
 
     const header = `
-      <header class="opener grid-12 ${side ? "has-side" : titled ? "stacked" : ""}">
+      <header class="opener grid-12 ${side ? "has-side" : ""}">
         <div class="opener-title">
           <h1>${esc(p.title).replace(/\//g, "/<wbr>")}</h1>
           ${rows.length ? `<div class="metas">
@@ -202,6 +220,7 @@
             ${hasGrid ? `<div class="meta"><span class="label dim">View</span><button type="button" class="seq-btn label" data-sequence aria-label="View photos as a sequence">Sequence</button></div>` : ""}
           </div>` : ""}
         </div>
+        ${p.tags ? `<div class="tags label"><h2 class="dim">${esc(p.tags.title)}</h2><ul>${p.tags.items.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
         ${intro ? `<div class="intro">${intro}</div>` : ""}
         ${side ? `<div class="opener-media">${moduleHTML(side)}</div>` : ""}
         ${leadIn ? `<div class="lead-in">${paragraphs(leadIn.text)}</div>` : ""}

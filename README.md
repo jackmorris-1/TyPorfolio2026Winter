@@ -9,8 +9,10 @@ A replica of tybuermeyer.myportfolio.com (Adobe Portfolio) as a plain HTML/CSS/J
 - **Image:** set `src` to a URL or a local path like `images/photo.jpg`. Leave it `""` to show a grey placeholder box with a cross. A broken image also turns into the placeholder.
 - **Video:** set `embed` to a YouTube (`https://www.youtube.com/embed/ID`) or Vimeo (`https://player.vimeo.com/video/ID`) URL. `ratio` is `"16/9"` or `"9/16"`.
 - **Video still:** `still` is the picture shown before someone presses Play. Leave it out and the player shows straight away.
-- **Several videos in one job:** give each highlighted video a `title` and `text`, and put the rest in `{ type: "tiles", title: "...", items: [ ... ] }`. JMU SACM Work is the example.
-- **Page layout:** list `modules` in reading order; the page arranges itself. First text sits under the title, a tall video or photo after it goes beside the title, and wide videos run edge to edge. A video with its own `title` starts below the intro, with its title and text right beside it (tall) or right above it (wide). Everything is sized to fit the screen.
+- **Several videos in one job:** give each highlighted video a `title` and `text`, and put the rest in `{ type: "tiles", title: "...", items: [ ... ] }`. JMU SACM is the example.
+- **Posted videos:** add `post: { avatar, accounts, caption, date, url }` to a video to show it the way it looks in the Instagram feed. Use it only for work that was really posted, with the real details.
+- **List at the top of a project:** `tags: { title, items }`. `dates` replaces the year on the project page.
+- **Page layout:** list `modules` in reading order; the page arranges itself. The title, list and description sit in three columns at the top. Wide videos run edge to edge with their title and text underneath; tall or posted videos sit on the left with their text beside them. Everything is sized to fit the screen.
 - **Look:** colours, font and spacing are variables at the top of `css/styles.css`.
 
 ## Run it
