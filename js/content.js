@@ -31,17 +31,18 @@ window.SITE = {
   // Browser tab title and the name in the header.
   title: "Tyler Buermeyer",
   logo: "Ty Buermeyer",
-  logoLinksTo: "work",           // the logo opens the Photo gallery, like the original
+  logoLinksTo: "index",           // the logo opens the combined home
 
   // The page shown at the bare address (no #). The original opens on Video.
-  home: "video",
+  home: "index",               // the combined home: every project, videos first
 
-  // Header links, left to right. `to` is a gallery, page or project id below.
+  // Header links. "video" and "work" are filters on the home page
+  // (click again to show everything).
   nav: [
-    { label: "About",   to: "about-me" },
-    { label: "Photo",   to: "work" },
-    { label: "Video",   to: "video" },
-    { label: "Contact", to: "contact" }
+    { label: "Videographer", to: "video" },
+    { label: "Photographer", to: "work" },
+    { label: "About",        to: "about-me" },
+    { label: "Contact",      to: "contact" }
   ],
 
   footer: "© 2026 Ty Buermeyer",
@@ -217,14 +218,11 @@ window.SITE = {
   pages: {
     "about-me": {
       title: "About",
-      hideTitle: true,          // the page name stays in the nav; no heading on the page
       modules: [
-        // layout "about": photo on the left (~43%), bio in a narrower column on the right
-        { type: "row", layout: "about", items: [
+        { type: "row", split: "44/56", items: [
           { type: "image", src: CDN + "42fc4107-ec03-4d04-a52d-6222b02023dc_rw_1920.JPG?h=d2e4b9ac4493802bd3eaede073f0033d", w: 1920, h: 2396, alt: "Portrait of Ty Buermeyer under a stone archway" },
-          { type: "text", size: 17, lineHeight: 22, align: "left", text:
-            "I’m Ty, a videographer and photographer passionate about capturing stories that inspire. Ever since I picked up my first camera, I’ve been fascinated by the power of visuals to tell stories and create meaning in life. I started creating with photos as it was hard to understand editing software. I quickly fell in love with video and began to learn how to edit and create new meaningful content. Whether through photos or video, I strive to create engaging stories that evoke emotion and connection. Through storytelling, I hope to turn moments into lasting memories and give life to ideas through a creative lens.",
-            link: { label: "Get in touch", to: "contact" } }
+          { type: "text", size: 25, lineHeight: 38, font: "serif", text:
+            "I’m Ty, a videographer and photographer passionate about capturing stories that inspire. Ever since I picked up my first camera, I’ve been fascinated by the power of visuals to tell stories and create meaning in life. I started creating with photos as it was hard to understand editing software. I quickly fell in love with video and began to learn how to edit and create new meaningful content. Whether through photos or video, I strive to create engaging stories that evoke emotion and connection. Through storytelling, I hope to turn moments into lasting memories and give life to ideas through a creative lens." }
         ]}
       ]
     },

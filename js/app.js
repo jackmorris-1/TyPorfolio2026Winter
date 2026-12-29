@@ -13,7 +13,9 @@
 
   /* ---------- Route lookup ---------- */
   function resolve(route) {
-    if (S.galleries[route]) return { kind: "gallery", id: route, data: S.galleries[route] };
+    // The home shows every project; "video" and "work" are the same page, filtered.
+    if (route === "index" || route === "") return { kind: "home", id: "index", filter: null };
+    if (S.galleries[route]) return { kind: "home", id: route, filter: route };
     if (S.projects[route]) return { kind: "project", id: route, data: S.projects[route] };
     if (S.pages[route]) return { kind: "page", id: route, data: S.pages[route] };
     return null;
@@ -43,33 +45,52 @@
 
   /* ---------- Header / nav ---------- */
   function renderChrome(activeNav) {
-    const links = S.nav.map(n =>
-      `<a href="${href(n.to)}" class="${n.to === activeNav ? "active" : ""}">${esc(n.label)}</a>`).join("");
+    const links = S.nav.map(n => {
+      const on = n.to === activeNav;
+      // Clicking an active filter (Videographer / Photographer) clears it.
+      const onHome = (resolve(currentRoute()) || {}).kind === "home";
+      const to = on && onHome && S.galleries[n.to] ? "index" : n.to;
+      return `<a href="${href(to)}" class="${on ? "active" : ""}"${on ? ' aria-current="page"' : ""}>${esc(n.label)}</a>`;
+    }).join("");
     $("#site-nav").innerHTML = links;
     $("#mobile-links").innerHTML = links;
     const logo = $("#logo");
     logo.textContent = S.logo;
     logo.href = href(S.logoLinksTo);
     $("#footer-text").textContent = S.footer;
+    const fn = $(".footer-name"); if (fn) fn.textContent = S.logo;
   }
 
-  /* ---------- Gallery (cover list) ---------- */
+  /* ---------- Project metadata (shown in the brutalist index) ---------- */
+  function meta(p) {
+    const photos = (p.modules || []).filter(m => m.type === "grid").reduce((n, m) => n + m.images.length, 0);
+    const films = JSON.stringify(p.modules || []).split('"type":"video"').length - 1;
+    const kind = p.gallery === "video" ? "Film" : "Photo";
+    const count = photos ? photos + " photos" : films ? films + (films > 1 ? " films" : " film") : "";
+    return { kind, count, year: p.year || "" };
+  }
+
+  /* ---------- Gallery: a type list (huge stacked titles, cover shown on hover) ---------- */
+  function workList(ids, cls) {
+    return `<ol class="${cls}">` + ids.map(id => {
+      const p = S.projects[id], m = meta(p);
+      return `<li><a class="work-row" href="${href(id)}">
+          <span class="work-title">${esc(p.title)}</span>${p.year ? `<sup class="work-year">${esc(p.year)}</sup>` : ""}
+          <span class="work-thumb" aria-hidden="true">${picture(p.cover, { label: p.title })}</span>
+          <span class="visually-hidden">${esc(m.count)}</span>
+        </a></li>`;
+    }).join("") + `</ol>`;
+  }
   function galleryView(g) {
-    const covers = g.projects.map(id => {
-      const p = S.projects[id];
-      if (!p) return "";
-      return `
-        <a class="cover" href="${href(id)}">
-          <div class="cover-image">${picture(p.cover, { alt: "", label: p.title })}</div>
-          <div class="details"><div class="details-inner">
-            <div class="title">${esc(p.title)}</div>
-            ${p.year ? `<div class="date">${esc(p.year)}</div>` : ""}
-          </div></div>
-        </a>`;
-    }).join("");
+    const ids = g.projects.filter(id => S.projects[id]);
+    const years = [...new Set(ids.map(id => S.projects[id].year).filter(Boolean))].sort();
     return `
-      <div class="masthead"><h1>${esc(g.title)}</h1></div>
-      <section class="covers">${covers}</section>`;
+      <header class="index-head grid-12">
+        <h1 class="label-strong">${esc(g.title)}</h1>
+        <p class="label">${ids.length} projects</p>
+        <p class="label">${esc(years.join("–"))}</p>
+      </header>
+      ${workList(ids, "work-list")}`;
   }
 
   /* ---------- Modules ---------- */
@@ -81,10 +102,10 @@
         const paras = String(m.text || "").split(/\n\s*\n/).map(t => `<p>${esc(t.trim())}</p>`).join("");
         const size = m.size || 20;
         const lh = m.lineHeight || Math.round(size * 1.34);
-        const cls = ["module", "module-text", m.narrow ? "narrow" : "", m.font === "serif" ? "serif" : "", m.align === "left" ? "align-left" : ""].join(" ");
-        // Optional link under the text, e.g. { label: "Get in touch", to: "contact" }
-        const link = m.link ? `<p class="text-link"><a href="${href(m.link.to)}">${esc(m.link.label)}<span aria-hidden="true"> →</span></a></p>` : "";
-        return `<div class="${cls}" style="font-size:${size}px;line-height:${lh}px">${paras}${link}</div>`;
+        // Brutalist version: sizes in content.js are ignored; large copy becomes a lead paragraph.
+        void lh;
+        const cls = ["module", "module-text", size >= 25 ? "lead" : "", m.narrow ? "narrow" : ""].join(" ");
+        return `<div class="${cls}">${paras}</div>`;
       }
       case "video": {
         const [w, h] = String(m.ratio || "16/9").split("/").map(Number);
@@ -113,9 +134,6 @@
         return `<div class="module module-grid"><div class="grid">${items}</div></div>`;
       }
       case "row": {
-        if (m.layout) {   // a named grid layout from styles.css, e.g. "about"
-          return `<div class="module module-row layout-${esc(m.layout)}">${m.items.map(it => `<div>${moduleHTML(it)}</div>`).join("")}</div>`;
-        }
         const [a, b] = String(m.split || "50/50").split("/").map(Number);
         const kids = m.items.map((it, k) =>
           `<div style="flex-grow:${k === 0 ? a : b}">${moduleHTML(it)}</div>`).join("");
@@ -133,13 +151,13 @@
     lightboxSet = [];
     const modules = (p.modules || []).map(moduleHTML).join("");
     const hasGrid = (p.modules || []).some(m => m.type === "grid");
+    const m = isProject ? meta(p) : null;
+    const rows = m ? [["Type", m.kind], ["Year", m.year], ["Contents", m.count]].filter(r => r[1]) : [];
     const header = `
-      <header class="page-header${p.hideTitle ? " title-hidden" : ""}">
-        <div class="title-row">
-          <h1${p.hideTitle ? ' class="visually-hidden"' : ""}>${esc(p.title)}</h1>
-          ${hasGrid ? `<button type="button" class="seq-btn" data-sequence aria-label="View photos as a sequence">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="3" width="14" height="10"/><rect x="5" y="6" width="6" height="4"/></svg>Sequence</button>` : ""}
-        </div>
+      <header class="page-header grid-12">
+        <h1>${esc(p.title).replace(/\//g, "/<wbr>")}</h1>
+        ${rows.map(([k, v]) => `<div class="meta"><span class="label dim">${k}</span><span class="label">${esc(v)}</span></div>`).join("")}
+        ${hasGrid ? `<div class="meta"><span class="label dim">View</span><button type="button" class="seq-btn label" data-sequence aria-label="View photos as a sequence">Sequence</button></div>` : ""}
         ${p.description ? `<p class="description">${esc(p.description)}</p>` : ""}
       </header>`;
     const stage = hasGrid ? `
@@ -155,16 +173,8 @@
   function otherProjects(id, p) {
     const pool = (S.galleries[p.gallery]?.projects || []).filter(x => x !== id && S.projects[x]);
     if (!pool.length) return "";
-    // Shuffled each visit, like the original.
     const pick = pool.slice().sort(() => Math.random() - .5).slice(0, 3);
-    const cards = pick.map(x => {
-      const o = S.projects[x];
-      return `<a class="mini-cover" href="${href(x)}">
-        <div class="cover-image">${picture(o.cover, { label: o.title })}</div>
-        <div class="details"><div class="title">${esc(o.title)}</div>${o.year ? `<div class="date">${esc(o.year)}</div>` : ""}</div>
-      </a>`;
-    }).join("");
-    return `<section class="other-projects"><h2>You may also like</h2><div class="other-list">${cards}</div></section>`;
+    return `<section class="other-projects grid-12"><h2 class="label dim">More work</h2>${workList(pick, "work-list small")}</section>`;
   }
 
   /* ---------- Contact form ---------- */
@@ -297,6 +307,23 @@
     touchX = null;
   });
 
+  /* ---------- Light / dark theme ----------
+     The inline script in <head> sets data-theme before first paint. */
+  function syncThemeButtons() {
+    const dark = document.documentElement.dataset.theme === "dark";
+    document.querySelectorAll("[data-theme-toggle]").forEach(b => {
+      b.textContent = dark ? "Light" : "Dark";
+      b.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+    });
+  }
+  document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch {}
+    syncThemeButtons();
+  }));
+  syncThemeButtons();
+
   /* ---------- Mobile menu ---------- */
   const menu = $("#mobile-nav");
   const openMenu = () => { menu.classList.add("open"); menu.setAttribute("aria-hidden", "false"); document.body.classList.add("menu-open"); $(".close", menu).focus(); };
@@ -304,20 +331,6 @@
   $("#hamburger").addEventListener("click", openMenu);
   $(".close", menu).addEventListener("click", closeMenu);
   menu.addEventListener("click", e => { if (e.target.closest("a")) closeMenu(); });
-
-  /* ---------- Light / dark theme ---------- */
-  const themeButtons = document.querySelectorAll("[data-theme-toggle]");
-  function applyTheme(t, save) {
-    document.documentElement.dataset.theme = t;
-    if (save) localStorage.setItem("theme", t);
-    themeButtons.forEach(b => {
-      b.querySelector(".label").textContent = t === "dark" ? "Light" : "Dark";
-      b.setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode");
-    });
-  }
-  applyTheme(document.documentElement.dataset.theme || "light");
-  themeButtons.forEach(b => b.addEventListener("click", () =>
-    applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true)));
 
   /* ---------- Back to top ---------- */
   $("#back-to-top").addEventListener("click", (e) => {
@@ -469,7 +482,12 @@
     seq.body.classList.toggle("is-sequence", on);
     seq.btn.setAttribute("aria-pressed", String(on));
     seq.btn.lastChild.textContent = on ? "Grid" : "Sequence";
-    if (on) { seq.i = 0; seqStart(); } else { seqFlush(); seq.stage.innerHTML = ""; }
+    if (on) {
+      // Fill the screen below the title: stage height = viewport minus where it starts.
+      const top = seq.box.getBoundingClientRect().top + window.scrollY;
+      seq.box.style.setProperty("--seq-offset", Math.round(top + 24) + "px");
+      seq.i = 0; seqStart();
+    } else { seqFlush(); seq.stage.innerHTML = ""; }
   }
   function wireSequence(root) {
     seq = null;
@@ -510,17 +528,134 @@
     });
   }
 
+  /* ---------- Home: every project, one hero shot each ----------
+     Titles on the left, hero shots stacked on the right. Scrolling (or hovering a
+     title, or the arrow keys) moves through the projects: the active shot sits sharp
+     in the centre, its neighbours wait above and below, smaller and blurred. Every title
+     is listed at once, grouped by type, and the list stays still. */
+  const HOME = { step: 0.55 };   // scroll distance per project, as a share of the screen height
+  let home = null;
+
+  function homeProjects(filter) {
+    const order = filter ? [filter] : ["video", "work"];   // videos first, then photo
+    return order.flatMap(g => (S.galleries[g]?.projects || []).map(id => ({ id, g, p: S.projects[id] }))).filter(x => x.p);
+  }
+  function heroOf(p) {
+    const grid = (p.modules || []).find(m => m.type === "grid");
+    return (grid && grid.images[0] && grid.images[0].src) || p.cover || "";
+  }
+  function homeView(filter) {
+    const items = homeProjects(filter);
+    // Every title is visible at once, grouped by type (videos first). The list never moves.
+    let titles = "", group = null;
+    items.forEach((x, i) => {
+      if (!filter && x.g !== group) {
+        group = x.g;
+        titles += `<li class="home-group label">${x.g === "video" ? "Video" : "Photo"}</li>`;
+      }
+      titles += `<li><a class="home-title" href="${href(x.id)}" data-i="${i}">${esc(x.p.title)}</a></li>`;
+    });
+    const shots = items.map((x, i) =>
+      `<a class="home-shot" href="${href(x.id)}" data-i="${i}" tabindex="-1" aria-hidden="true">${picture(heroOf(x.p), { alt: "", label: x.p.title })}</a>`).join("");
+    const stops = items.map(() => `<div class="home-stop"></div>`).join("");
+    return `
+      <section class="home" style="--n:${items.length}" aria-label="Projects">
+        <div class="home-stage">
+          <div class="home-index">
+            <ol class="home-list">${titles}</ol>
+            <p class="home-meta label" aria-live="polite"></p>
+          </div>
+          <div class="home-media">${shots}</div>
+        </div>
+        <div class="home-stops">${stops}</div>
+      </section>`;
+  }
+
+  function wireHome(root, filter) {
+    home = null;
+    const sec = $(".home", root);
+    document.body.classList.toggle("is-home", !!sec);
+    if (!sec) return;
+    const items = homeProjects(filter);
+    home = {
+      sec, items, i: -1, hovering: false,
+      list: $(".home-list", sec), titles: [...sec.querySelectorAll(".home-title")],
+      shots: [...sec.querySelectorAll(".home-shot")], meta: $(".home-meta", sec)
+    };
+    const header = $(".site-header");
+    document.documentElement.style.setProperty("--hh", header.offsetHeight + "px");
+    // Hero shots load straight away (not lazily): the home is about seeing the work immediately.
+    home.shots.forEach((a, k) => { const img = a.querySelector("img"); if (img) { img.loading = "eager"; if (k < 3) img.fetchPriority = "high"; } });
+
+    home.titles.forEach(a => {
+      a.addEventListener("mouseenter", () => homeSet(+a.dataset.i));
+      a.addEventListener("focus", () => homeSet(+a.dataset.i, true));
+    });
+    // The list only re-centres once the pointer leaves it, so titles never slide out from under the cursor.
+    home.list.addEventListener("mouseenter", () => { home.hovering = true; });
+    home.list.addEventListener("mouseleave", () => {
+      // Keep the project you hovered: move the scroll position to it (instantly), then follow scroll again.
+      const top = home.sec.getBoundingClientRect().top + scrollY;
+      scrollTo({ top: top + home.i * homeStep(), behavior: "instant" });
+      home.hovering = false;
+      homeSet(home.i, true);
+    });
+    home.shots.forEach(a => a.addEventListener("click", (e) => {
+      const i = +a.dataset.i;
+      if (i !== home.i) { e.preventDefault(); homeScrollTo(i); }   // a neighbour: bring it to the centre first
+    }));
+    homeSet(0, true);
+  }
+  const homeStep = () => innerHeight * HOME.step;
+  function homeScrollTo(i) {
+    if (!home) return;
+    const top = home.sec.getBoundingClientRect().top + scrollY;
+    scrollTo({ top: top + i * homeStep(), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  function homeFromScroll(force) {
+    if (!home) return;
+    const into = -home.sec.getBoundingClientRect().top;
+    const i = Math.max(0, Math.min(home.items.length - 1, Math.round(into / homeStep())));
+    if (force) home.hovering = false;
+    homeSet(i, true);
+  }
+  function homeSet(i, recenter) {
+    if (!home) return;
+    const changed = i !== home.i;
+    home.i = i;
+    home.shots.forEach((el, k) => {
+      const d = Math.max(-3, Math.min(3, k - i));
+      el.dataset.d = d;                      // -3 … 3: the CSS places, scales and blurs by distance
+      el.classList.toggle("active", d === 0);
+      el.tabIndex = d === 0 ? 0 : -1;
+    });
+    home.titles.forEach((a, k) => a.classList.toggle("active", k === i));
+    if (changed) {
+      const x = home.items[i];
+      home.meta.textContent = `${x.g === "video" ? "Video" : "Photo"}${x.p.year ? " · " + x.p.year : ""}`;
+    }
+  }
+  addEventListener("scroll", () => { if (home && !home.hovering) homeFromScroll(); }, { passive: true });
+  addEventListener("resize", () => { if (home) homeSet(home.i, true); });
+  document.addEventListener("keydown", (e) => {
+    if (!home || e.target.closest("input, textarea") || document.body.classList.contains("menu-open") || lb.classList.contains("open")) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      homeScrollTo(Math.max(0, Math.min(home.items.length - 1, home.i + (e.key === "ArrowDown" ? 1 : -1))));
+    }
+    if (e.key === "Enter" && document.activeElement === document.body) location.hash = href(home.items[home.i].id);
+  });
+
   /* ---------- Render ---------- */
   function render() {
     const route = currentRoute();
     const r = resolve(route) || resolve(S.home);
     let html, activeNav, title;
 
-    if (r.kind === "gallery") {
-      html = galleryView(r.data);
-      activeNav = r.id;
-      title = S.title;
-      if (r.id !== S.home) title += " - " + (r.data.pageTitle || r.data.title);
+    if (r.kind === "home") {
+      html = homeView(r.filter);
+      activeNav = r.filter;
+      title = S.title + (r.filter ? " - " + (S.galleries[r.filter].pageTitle || S.galleries[r.filter].title) : "");
     } else {
       html = projectView(r.id, r.data, r.kind === "project");
       activeNav = r.kind === "project" ? r.data.gallery : r.id;
@@ -538,6 +673,7 @@
     wireForm(app);
     wireSequence(app);
     window.scrollTo(0, 0);
+    wireHome(app, r.kind === "home" ? r.filter : null);
   }
 
   // Pages swap instantly: nothing on the site fades.
